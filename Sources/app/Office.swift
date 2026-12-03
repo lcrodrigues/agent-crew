@@ -44,9 +44,9 @@ final class StageView: NSView {
     private var cacheVector = false
     private var cacheCytryn = false
     private var cacheScale: CGFloat = 0
-    private(set) var zoom: CGFloat = 1
-    private(set) var cols = 1
-    private(set) var rows = 1
+    var zoom: CGFloat = 1
+    var cols = 1
+    var rows = 1
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -67,6 +67,7 @@ final class StageView: NSView {
 
     /// Só as bancadas necessárias (no mínimo 6), na grade que deixa tudo maior na janela.
     func updateZoom() {
+        if cytrynEdition { streetZoom(); return }
         let n = max(needed, minBenches)
         let options = (1...n).map { c -> (z: CGFloat, cols: Int) in
             let r = (n + c - 1) / c
@@ -85,7 +86,7 @@ final class StageView: NSView {
 
     // MARK: layout
 
-    private(set) var count = minBenches
+    var count = minBenches
     var deskCount: Int { count }
 
     /// Tampo de cada bancada, visto de cima.
@@ -109,6 +110,7 @@ final class StageView: NSView {
     /// de pé do lado esquerdo; as colunas do cenário (20 em diante) caem sobre o tampo, e o pé dele
     /// pisa no meio do comprimento da bancada.
     func foot(desk i: Int) -> NSPoint {
+        if cytrynEdition { return streetFoot(i) }
         let list = benches
         guard list.indices.contains(i) else { return NSPoint(x: bounds.midX, y: bounds.height - 6) }
         let top = list[i]

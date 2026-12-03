@@ -1,7 +1,6 @@
 // Rua da cidade da edição "Cytryn only": céu, prédios com janelas e lojas, calçada com postes,
-// árvores, ponto de ônibus e semáforo, e o asfalto onde os Cytryns andam de patinete. As faixas
-// da pista correm para trás, para dar a sensação de movimento. Desenhada com o pincel de dois
-// estilos (pixel art e vetor).
+// árvores, ponto de ônibus e semáforo, e uma pista de uma faixa onde os Cytryns andam de patinete,
+// todos na mesma fileira. Desenhada com o pincel de dois estilos (pixel art e vetor).
 import AppKit
 
 private func tR(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect { NSRect(x: x, y: y, width: w, height: h) }
@@ -18,14 +17,25 @@ private var trafficLight: NSPoint?
 
 extension StageView {
 
-    /// Linhas tracejadas entre as fileiras de patinetes (com uma fileira só, logo abaixo dela).
-    private var laneLines: [CGFloat] {
-        let feet = (0..<max(1, rows)).map { r in foot(desk: min(r * cols, max(0, deskCount - 1))).y }
-        if feet.count == 1 { return [feet[0] + 30].filter { $0 < bounds.height - 12 } }
-        var lines: [CGFloat] = []
-        for i in 1..<feet.count { lines.append((feet[i - 1] + feet[i]) / 2 - 20) }
-        lines.append(feet[feet.count - 1] + 30)
-        return lines.filter { $0 < bounds.height - 12 && $0 > wallH + 14 }
+    /// Altura da pista, de uma faixa só, no pé da janela.
+    var roadH: CGFloat { 92 }
+    var roadTop: CGFloat { bounds.height - roadH }
+
+    /// Zoom da rua: todos os Cytryns numa fileira só, na pista; os prédios ocupam o resto.
+    func streetZoom() {
+        let n = max(needed, 3)
+        let z = min(frame.width / (CGFloat(n) * 150 + 40), frame.height / 380)
+        zoom = max(1, min(maxZoom, (z * 4).rounded(.down) / 4))
+        setBoundsSize(NSSize(width: frame.width / zoom, height: frame.height / zoom))
+        cols = n
+        rows = 1
+        count = n
+        invalidate()
+    }
+
+    /// Lugar de cada Cytryn: espaçados na pista, todos na mesma faixa.
+    func streetFoot(_ i: Int) -> NSPoint {
+        NSPoint(x: bounds.width * (CGFloat(i) + 0.5) / CGFloat(max(count, 1)), y: bounds.height - 14)
     }
 
     func streetStatic(_ size: NSSize) {
@@ -33,7 +43,8 @@ extension StageView {
         let pixel = !vectorStyle
         ctx.shouldAntialias = !pixel
         let w = size.width, h = size.height
-        let curb = wallH - sidewalkH
+        let road = roadTop
+        let curb = road - sidewalkH
         let d = Brush(pixel: pixel, outline: false)
         flickerWindows = []
         trafficLight = nil
@@ -52,42 +63,44 @@ extension StageView {
         var x: CGFloat = -6
         var i = 0
         while x < w {
-            let bw = CGFloat(66 + Int(rnd(i, 71) % 5) * 12)
-            let bh = CGFloat(66 + Int(rnd(i, 73) % 6) * 9)
+            let bw = CGFloat(96 + Int(rnd(i, 71) % 5) * 18)
+            let bh = curb * (0.62 + CGFloat(rnd(i, 73) % 6) * 0.06)
             let top = curb - bh
             let color = hex(palette[Int(rnd(i, 79) % UInt32(palette.count))])
             both(pixel) { k in k.box(tR(x, top, bw, bh), 1, color) }
             d.box(tR(x, top, bw, 4), 0, color.blended(withFraction: 0.3, of: .black) ?? color)
             if rnd(i, 83) % 3 == 0 {   // caixa d'água ou antena no telhado
-                both(pixel) { k in k.box(tR(x + bw * 0.6, top - 12, 15, 12), 2, hex(0x7a5a3a)) }
+                both(pixel) { k in k.box(tR(x + bw * 0.6, top - 15, 20, 15), 2, hex(0x7a5a3a)) }
             }
-            // janelas
-            var wy = top + 10
+            // janelas grandes, com espaço para caber um boneco dentro, centralizadas na fachada
+            let winW: CGFloat = 36, winH: CGFloat = 45, gapX: CGFloat = 15, gapY: CGFloat = 18
+            let perRow = max(1, Int((bw - 16 + gapX) / (winW + gapX)))
+            let startX = x + (bw - CGFloat(perRow) * winW - CGFloat(perRow - 1) * gapX) / 2
+            var wy = top + 16
             var row = 0
-            while wy < curb - 34 {
-                var wx = x + 8
-                var col = 0
-                while wx < x + bw - 14 {
-                    let r = tR(wx, wy, 9, 11)
+            while wy + winH < curb - 52 {
+                for col in 0..<perRow {
+                    let r = tR(startX + CGFloat(col) * (winW + gapX), wy, winW, winH)
                     let lit = rnd(i * 31 + row * 7 + col, 89) % 3 == 0
+                    both(pixel) { k in k.box(r.insetBy(dx: -2, dy: -2), 2, hex(0xf1ece2)) }   // moldura
                     d.box(r, 1, lit ? hex(0xffe28a) : hex(0x2e3a4a))
-                    if !lit { d.box(tR(wx + 1, wy + 1, 3, 4), 0, NSColor.white.withAlphaComponent(0.25)) }
-                    if rnd(i * 31 + row * 7 + col, 97) % 11 == 0 { flickerWindows.append(r) }
-                    wx += 17; col += 1
+                    if !lit { d.box(tR(r.minX + 3, r.minY + 3, 6, 12), 0, NSColor.white.withAlphaComponent(0.2)) }
+                    d.box(tR(r.minX - 4, r.maxY + 2, winW + 8, 4), 1, hex(0xd9d2c4))           // peitoril
+                    if rnd(i * 31 + row * 7 + col, 97) % 9 == 0 { flickerWindows.append(r) }
                 }
-                wy += 18; row += 1
+                wy += winH + gapY; row += 1
             }
             // loja no térreo: toldo listrado, vitrine e porta
-            let awningY = curb - 30
+            let awningY = curb - 42
             let stripes = [hex(palette[Int(rnd(i, 101) % UInt32(palette.count))]), hex(0xf4f1ea)]
             var sx = x + 4
             var s = 0
             while sx < x + bw - 4 {
-                d.box(tR(sx, awningY, min(8, x + bw - 4 - sx), 8), 0, stripes[s % 2])
-                sx += 8; s += 1
+                d.box(tR(sx, awningY, min(10, x + bw - 4 - sx), 11), 0, stripes[s % 2])
+                sx += 10; s += 1
             }
-            d.box(tR(x + 6, awningY + 10, bw * 0.55, 18), 1, hex(0xbfe3ff).withAlphaComponent(0.85))
-            d.box(tR(x + bw * 0.7, awningY + 10, 12, 20), 1, hex(0x4a2e18))
+            d.box(tR(x + 8, awningY + 14, bw * 0.55, 26), 1, hex(0xbfe3ff).withAlphaComponent(0.85))
+            d.box(tR(x + bw * 0.7, awningY + 13, 16, 29), 1, hex(0x4a2e18))
             x += bw + CGFloat(rnd(i, 103) % 3) * 6
             i += 1
         }
@@ -96,10 +109,10 @@ extension StageView {
         d.box(tR(0, curb, w, sidewalkH), 0, hex(0xbdb8ae))
         var tx: CGFloat = 0
         while tx < w { d.box(tR(tx, curb, 1.5, sidewalkH - 6), 0, hex(0xa9a49a)); tx += 24 }
-        d.box(tR(0, wallH - 6, w, 6), 0, hex(0x8e8a82))
+        d.box(tR(0, road - 6, w, 6), 0, hex(0x8e8a82))
 
         // mobiliário urbano na calçada, com espaços irregulares
-        let base = wallH - 8
+        let base = road - 8
         var px: CGFloat = 40
         var k = 0
         while px < w - 30 {
@@ -115,23 +128,23 @@ extension StageView {
             k += 1
         }
 
-        // asfalto, faixa amarela da beira, bueiros e meio-fio do outro lado
-        d.box(tR(0, wallH, w, h - wallH), 0, hex(0x3e4148))
+        // pista de uma faixa: asfalto, linha amarela junto à calçada, linha branca do outro lado
+        d.box(tR(0, road, w, h - road), 0, hex(0x3e4148))
         if !pixel {
             NSGradient(starting: NSColor.black.withAlphaComponent(0.25), ending: NSColor.black.withAlphaComponent(0))?
-                .draw(in: tR(0, wallH, w, 10), angle: 90)
+                .draw(in: tR(0, road, w, 10), angle: 90)
         }
-        d.box(tR(0, wallH + 6, w, 3), 0, hex(0xe6b422))
-        for m in 0..<3 {
-            let mx = w * (0.2 + CGFloat(m) * 0.3) + CGFloat(rnd(m, 113) % 40)
-            let my = wallH + (h - wallH) * (0.35 + CGFloat(rnd(m, 127) % 40) / 100)
-            d.oval(tR(mx, my, 20, 8), hex(0x2c2e33))
-            d.oval(tR(mx + 4, my + 2, 12, 4), hex(0x4a4d55))
+        d.box(tR(0, road + 6, w, 3), 0, hex(0xe6b422))
+        d.box(tR(0, h - 10, w, 3), 0, hex(0xf4f4ef))
+        for m in 0..<2 {
+            let mx = w * (0.3 + CGFloat(m) * 0.4) + CGFloat(rnd(m, 113) % 40)
+            d.oval(tR(mx, road + 30, 20, 7), hex(0x2c2e33))
+            d.oval(tR(mx + 4, road + 31.5, 12, 4), hex(0x4a4d55))
         }
-        d.box(tR(0, h - 8, w, 8), 0, hex(0x8e8a82))
+        d.box(tR(0, h - 4, w, 4), 0, hex(0x8e8a82))
     }
 
-    /// Faixas correndo, janelas piscando, semáforo trocando de cor e nuvens.
+    /// Janelas piscando, semáforo trocando de cor e nuvens.
     func streetLive(t: Double) {
         guard let ctx = NSGraphicsContext.current else { return }
         let pixel = !vectorStyle
@@ -144,12 +157,6 @@ extension StageView {
             let cx = CGFloat((t * 4 + Double(c) * 260).truncatingRemainder(dividingBy: Double(span))) - 40
             let cy: CGFloat = 14 + CGFloat(c % 2) * 14
             d.oval(tR(cx, cy, 24, 10), .white); d.oval(tR(cx + 9, cy - 5, 20, 14), .white); d.oval(tR(cx + 20, cy, 22, 10), .white)
-        }
-        // faixas tracejadas
-        let shift: CGFloat = 0   // a rua fica parada; quem anda é o Cytryn
-        for y in laneLines {
-            var x = -shift
-            while x < w { d.box(tR(x, y, 22, 3), 0, hex(0xf4f4ef)); x += 40 }
         }
         for (i, r) in flickerWindows.enumerated() {
             let on = Int(t * 0.7 + Double(i) * 1.3) % 3 != 0

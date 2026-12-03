@@ -613,6 +613,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func setEdition(_ sender: NSMenuItem) {
         cytrynEdition = sender.tag == 1
         UserDefaults.standard.set(cytrynEdition ? "cytryn" : "office", forKey: "edition")
+        stage?.updateZoom()   // a rua e o escritório têm plantas diferentes
+        arrangeOffice()
         for b in buddies.values { b.view.needsDisplay = true }
         stage?.invalidate()
         rebuildMenu()
@@ -745,7 +747,8 @@ func renderStage(to path: String, width: CGFloat = 900, height: CGFloat = 380) {
                                            ("agent-crew", 4, 5, false), ("Umbrella", 3, 4, false)]
     stage.needed = cast.count
     for (i, c) in cast.enumerated() {
-        let (n, seed, desk, waiting) = c
+        let (n, seed, spot, waiting) = c
+        let desk = cytrynEdition ? i : spot   // na rua, uma fileira só
         let s = Session(id: "s\(i)", project: n, cwd: "", seed: seed, turnStarted: Date(), updated: Date(),
                         activity: "editando Login.tsx", pid: getpid(), entrypoint: "claude-desktop",
                         hostSession: nil, term: nil, waiting: waiting)
