@@ -2,7 +2,7 @@
 
 A macOS menu bar app that shows a little character for every Claude Code agent that is working. Each character wears its project's icon, shows a "?" when the agent is waiting for you, and opens the session when clicked.
 
-Switch styles (pixel art or vector) and editions (office or city street) from the ⚒ menu.
+Switch styles (pixel art or vector) and editions (office or city street) from the menu bar icon.
 
 ![Office, vector style](docs/office-vector.png)
 

@@ -403,7 +403,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "⚒"
+        statusItem.button?.image = menuBarIcon()
+        statusItem.button?.toolTip = "Agent Crew"
         if windowMode { openStage(activate: false) }
         rebuildMenu()
         let timer = Timer(timeInterval: 1.0 / Double(fps), repeats: true) { [weak self] _ in self?.step() }
@@ -788,6 +789,11 @@ if let i = args.firstIndex(of: "--find-icon"), args.count > i + 1 {
     _ = NSApplication.shared
     let found = IconFinder.findIcon(in: args[i + 1])
     print(found.map { "achou: \($0.size)" } ?? "nenhum ícone")
+    exit(0)
+}
+if let i = args.firstIndex(of: "--render-menu-icon"), args.count > i + 1 {
+    _ = NSApplication.shared
+    renderMenuIcon(to: args[i + 1])
     exit(0)
 }
 if let i = args.firstIndex(of: "--render-scooter"), args.count > i + 1 {
