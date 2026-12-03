@@ -39,12 +39,9 @@ final class StageView: NSView {
     var needed = 0 { didSet { if needed != oldValue { updateZoom() } } }
     var paused = false
     var tick = 0
-    /// Lugares com alguém jogando (no cassino, os outros mostram o jogo parado).
-    var occupiedDesks: Set<Int> = [] { didSet { if occupiedDesks != oldValue && casinoEdition { invalidate() } } }
     private var cache: NSImage?
     private var cacheSize = NSSize.zero
     private var cacheVector = false
-    private var cacheCasino = false
     private var cacheCytryn = false
     private var cacheScale: CGFloat = 0
     private(set) var zoom: CGFloat = 1
@@ -125,8 +122,8 @@ final class StageView: NSView {
         // o cenário fixo fica guardado numa imagem na resolução real da tela (já com o zoom),
         // para o estilo vetorial continuar nítido em tela cheia
         let scale = (window?.backingScaleFactor ?? 2) * zoom
-        if cache == nil || cacheSize != bounds.size || cacheVector != vectorStyle || cacheScale != scale || cacheCasino != casinoEdition || cacheCytryn != cytrynEdition {
-            cacheSize = bounds.size; cacheVector = vectorStyle; cacheScale = scale; cacheCasino = casinoEdition; cacheCytryn = cytrynEdition
+        if cache == nil || cacheSize != bounds.size || cacheVector != vectorStyle || cacheScale != scale || cacheCytryn != cytrynEdition {
+            cacheSize = bounds.size; cacheVector = vectorStyle; cacheScale = scale; cacheCytryn = cytrynEdition
             cache = renderCache(scale: scale)
         }
         NSGraphicsContext.current?.imageInterpolation = vectorStyle ? .high : .none
@@ -166,7 +163,6 @@ final class StageView: NSView {
 
     func drawStatic(_ size: NSSize) {
         if cytrynEdition { streetStatic(size); return }
-        if casinoEdition { casinoStatic(size); return }
         if vectorStyle { vStatic(size); return }
         NSGraphicsContext.current?.shouldAntialias = false
         let w = size.width, h = size.height
@@ -269,14 +265,11 @@ final class StageView: NSView {
 
     /// Móveis em dois grupos: encostados na parede, com espaços irregulares e alguns um pouco
     /// afastados dela, e soltos pelo chão nos espaços livres entre as bancadas.
-    typealias Decor = (w: CGFloat, h: CGFloat, draw: (NSRect) -> Void)
-
-    /// `wallItems` e `floorItems` trocam os móveis (o cassino usa os dele); sem eles, os do escritório.
-    func drawFurniture(width w: CGFloat, height h: CGFloat, wallItems: [Decor]? = nil, floorItems: [Decor]? = nil) {
-        typealias Item = Decor
+    func drawFurniture(width w: CGFloat, height h: CGFloat) {
+        typealias Item = (w: CGFloat, h: CGFloat, draw: (NSRect) -> Void)
 
         // encostados na parede (largura, altura, desenho)
-        var wall: [Item] = wallItems ?? [
+        var wall: [Item] = [
             (24, 48, { self.plant($0) }),
             (63, 45, { self.filingCabinets($0) }),
             (60, 48, { self.coffeeCorner($0) }),
@@ -306,7 +299,7 @@ final class StageView: NSView {
             occupied.append(NSRect(x: b.minX - 48, y: b.minY - 45, width: b.width + 63, height: b.height + 75))
         }
         // soltos pelo chão, do maior para o menor, onde couber
-        let floor: [Item] = floorItems ?? [
+        let floor: [Item] = [
             (132, 69, { self.lounge($0) }),
             (33, 30, { self.boxes($0) }),
             (24, 39, { self.sideTable($0) }),
@@ -487,7 +480,7 @@ final class StageView: NSView {
         ctx.shouldAntialias = false
         drawSingularLogo()
         let t = Double(tick) / Double(fps)
-        if cytrynEdition { streetLive(t: t) } else if casinoEdition { casinoLive(t: t) } else if vectorStyle { vLive(t: t) } else {
+        if cytrynEdition { streetLive(t: t) } else if vectorStyle { vLive(t: t) } else {
         for (k, r) in windowSpots.enumerated() {
             ctx.saveGraphicsState()
             NSBezierPath(rect: r).addClip()

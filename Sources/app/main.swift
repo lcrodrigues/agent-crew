@@ -19,10 +19,9 @@ struct Session {
     var waiting = false
 
     var character: Character { Character.allCases[seed % Character.allCases.count] }
-    var casinoPlayer: CasinoPlayer { CasinoPlayer.allCases[seed % CasinoPlayer.allCases.count] }
     var characterLabel: String {
         if cytrynEdition { return Character.scooter.label }
-        return casinoEdition ? casinoPlayer.label : character.label
+        return character.label
     }
     var isDesktop: Bool { entrypoint == "claude-desktop" }
 }
@@ -255,10 +254,6 @@ final class BuddyView: NSView {
         if cytrynEdition {
             drawScooterRider(at: cell.origin, pixel: !vectorStyle, t: Double(frameIndex) / Double(fps) + Double(session.seed % 7) * 0.37,
                              project: session.project, waiting: session.waiting, mirrored: facingLeft)
-        } else if casinoEdition {
-            drawCasinoPlayer(session.casinoPlayer, at: cell.origin, pixel: !vectorStyle,
-                             t: Double(frameIndex) / Double(fps) + Double(session.seed % 7) * 0.37,
-                             project: session.project, waiting: session.waiting)
         } else if vectorStyle {
             drawVectorCharacter(session.character, at: cell.origin, t: Double(frameIndex) / Double(fps) + Double(session.seed % 7) * 0.37,
                                 project: session.project, waiting: session.waiting)
@@ -440,8 +435,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(style)
         let edition = NSMenuItem(title: "Edição", action: nil, keyEquivalent: "")
         let editions = NSMenu()
-        let current = cytrynEdition ? 2 : (casinoEdition ? 1 : 0)
-        for (title, tag) in [("Escritório", 0), ("Casino Edition", 1), ("Cytryn only", 2)] {
+        let current = cytrynEdition ? 1 : 0
+        for (title, tag) in [("Escritório", 0), ("Cytryn only", 1)] {
             let item = NSMenuItem(title: title, action: #selector(setEdition(_:)), keyEquivalent: "")
             item.target = self
             item.tag = tag
@@ -530,7 +525,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             for byte in b.view.session.id.utf8 { h = (h ^ UInt32(byte)) &* 16777619 }
             deskOf[b.view.session.id] = free[Int(h % UInt32(free.count))]
         }
-        stage.occupiedDesks = Set(deskOf.values)
         // de cima para baixo: quem está numa fileira mais à frente fica por cima
         for b in order.sorted(by: { (deskOf[$0.view.session.id] ?? 0) < (deskOf[$1.view.session.id] ?? 0) }) {
             let s = b.view.session
@@ -616,9 +610,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func setEdition(_ sender: NSMenuItem) {
-        casinoEdition = sender.tag == 1
-        cytrynEdition = sender.tag == 2
-        UserDefaults.standard.set(["office", "casino", "cytryn"][sender.tag], forKey: "edition")
+        cytrynEdition = sender.tag == 1
+        UserDefaults.standard.set(cytrynEdition ? "cytryn" : "office", forKey: "edition")
         for b in buddies.values { b.view.needsDisplay = true }
         stage?.invalidate()
         rebuildMenu()
@@ -759,7 +752,6 @@ func renderStage(to path: String, width: CGFloat = 900, height: CGFloat = 380) {
         b.foot = stage.foot(desk: desk)
         b.view.frameIndex = 12
     }
-    stage.occupiedDesks = Set(cast.map { $0.2 })
     // desenha no tamanho real da janela, com o zoom aplicado
     let image = NSImage(size: stage.frame.size, flipped: true) { _ in
         let z = stage.zoom
@@ -784,7 +776,6 @@ func renderStage(to path: String, width: CGFloat = 900, height: CGFloat = 380) {
 let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--render-stage"), args.count > i + 1 {
     if args.contains("--vector") { vectorStyle = true }
-    if args.contains("--casino") { casinoEdition = true }
     if args.contains("--cytryn") { cytrynEdition = true }
     _ = NSApplication.shared
     let w = args.count > i + 2 ? CGFloat(Double(args[i + 2]) ?? 900) : 900
@@ -802,11 +793,6 @@ if let i = args.firstIndex(of: "--find-icon"), args.count > i + 1 {
 if let i = args.firstIndex(of: "--render-scooter"), args.count > i + 1 {
     _ = NSApplication.shared
     renderScooter(to: args[i + 1], t: args.count > i + 2 ? Double(args[i + 2]) ?? 0 : 0)
-    exit(0)
-}
-if let i = args.firstIndex(of: "--render-casino"), args.count > i + 1 {
-    _ = NSApplication.shared
-    renderCasinoCast(to: args[i + 1], t: args.count > i + 2 ? Double(args[i + 2]) ?? 0 : 0)
     exit(0)
 }
 if let i = args.firstIndex(of: "--render-cast"), args.count > i + 1 {
