@@ -490,9 +490,11 @@ func drawVectorCharacter(_ who: Character, at o: NSPoint, t: Double, project: St
 /// Modo de teste: os oito vetoriais lado a lado, o segundo esperando resposta.
 func renderVectorCast(to path: String, t: Double) {
     let cell = NSSize(width: 112, height: 150)
-    let size = NSSize(width: cell.width * CGFloat(Character.allCases.count), height: cell.height)
+    let base = NSSize(width: cell.width * CGFloat(Character.allCases.count), height: cell.height)
+    let size = NSSize(width: base.width * 2, height: base.height * 2)   // em dobro, para ficar nítido
     let image = NSImage(size: size, flipped: true) { _ in
         hex(0xe4e4e4).setFill(); NSRect(origin: .zero, size: size).fill()
+        let zoom = NSAffineTransform(); zoom.scale(by: 2); zoom.concat()
         for (i, who) in Character.allCases.enumerated() {
             let project = ["Acme", "Globex", "Initech", "Umbrella", "Hooli", "agent-crew", "dev-dashboard", "Acme"][i % 8]
             drawVectorCharacter(who, at: NSPoint(x: CGFloat(i) * cell.width + 4, y: 54), t: t + Double(i) * 0.3,
